@@ -1,0 +1,17 @@
+name: filenest_fs
+description: >-
+  FileNest client SDK for Dart and Flutter. Upload files (single, multipart,
+  resumable) and read file metadata from mobile apps using short-lived upload
+  tokens - never a long-lived API key.
+version: 0.1.0
+# homepage / repository: set once the public repo URL is final.
+
+environment:
+  sdk: ^3.3.0
+
+dependencies:
+  http: ^1.2.0
+
+dev_dependencies:
+  lints: ^4.0.0
+  test: ^1.25.0
