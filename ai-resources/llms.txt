@@ -1,0 +1,444 @@
+# FileNest — LLM Reference
+
+> Enterprise file infrastructure platform ("Stripe for files") — managed upload, processing, search, webhooks, and compliance as an API service.
+
+FileNest sits between your application and cloud object storage. Integrate via SDK or REST API; FileNest handles presigned-URL upload coordination, async virus scanning, MIME validation, full-text search, folder management, webhook delivery, and compliance controls.
+
+**Console & Docs:** https://filenest.console.drgodly.com/en/docs
+
+---
+
+## Live Documentation
+
+Agents can fetch any page below for detailed, up-to-date content. All pages render as Markdown-formatted HTML.
+
+### Getting Started
+- [Overview](https://filenest.console.drgodly.com/en/docs): Platform introduction and architecture overview
+- [Quickstart](https://filenest.console.drgodly.com/en/docs/quickstart): Install the SDK, upload your first file, and receive a webhook in under 5 minutes
+
+### Core Concepts
+- [Organizations](https://filenest.console.drgodly.com/en/docs/concepts/organizations): Top-level tenant — members, roles, API keys
+- [Projects](https://filenest.console.drgodly.com/en/docs/concepts/projects): Storage unit — carries storage config, processing config, compliance settings
+- [Files](https://filenest.console.drgodly.com/en/docs/concepts/files): File lifecycle, statuses (`pending → processing → ready / quarantined`), versions, metadata, tags
+- [Upload Flow & Processing](https://filenest.console.drgodly.com/en/docs/concepts/processing): Presigned URL pattern, 3-step upload, async pipeline (virus scan, MIME validation)
+- [API Keys](https://filenest.console.drgodly.com/en/docs/concepts/api-keys): `fn_live_...` / `fn_test_...` server keys, `fn_upload_token_...` browser tokens, scopes
+
+### Storage
+- [Storage Overview](https://filenest.console.drgodly.com/en/docs/storage/overview): Managed vs BYOB modes, provider comparison
+- [Managed Storage](https://filenest.console.drgodly.com/en/docs/storage/managed): FileNest-hosted S3 bucket — zero config
+- [Bring Your Own Bucket](https://filenest.console.drgodly.com/en/docs/storage/byob): Connect your own storage account
+- [AWS S3](https://filenest.console.drgodly.com/en/docs/storage/s3): BYOB configuration for AWS S3
+- [Azure Blob Storage](https://filenest.console.drgodly.com/en/docs/storage/azure): BYOB configuration for Azure Blob
+- [Google Cloud Storage](https://filenest.console.drgodly.com/en/docs/storage/gcs): BYOB configuration for GCS
+- [MinIO](https://filenest.console.drgodly.com/en/docs/storage/minio): Self-hosted MinIO setup
+- [Cloudflare R2](https://filenest.console.drgodly.com/en/docs/storage/r2): BYOB configuration for Cloudflare R2
+- [RustFS](https://filenest.console.drgodly.com/en/docs/storage/rustfs): Self-hosted RustFS setup
+- [Encryption (SSE)](https://filenest.console.drgodly.com/en/docs/storage/encryption): Server-side encryption per provider — what's on by default, what needs config
+
+### API Reference
+- [Authentication](https://filenest.console.drgodly.com/en/docs/api/authentication): Bearer token format, API key scopes, upload token flow
+- [Files API](https://filenest.console.drgodly.com/en/docs/api/files): Upload, confirm, list, get, update, delete, restore, download, versions
+- [Folders API](https://filenest.console.drgodly.com/en/docs/api/folders): Create, list, get, delete, ensurePath, listFiles
+- [Upload Tokens API](https://filenest.console.drgodly.com/en/docs/api/upload-tokens): Create short-lived browser upload tokens with constraints
+- [Metadata & Tags API](https://filenest.console.drgodly.com/en/docs/api/metadata): Custom metadata fields and tag management
+- [Webhooks API](https://filenest.console.drgodly.com/en/docs/api/webhooks): Create endpoints, list deliveries, signature verification
+- [Storage Config API](https://filenest.console.drgodly.com/en/docs/api/storage): Project storage provider configuration
+- [Projects API](https://filenest.console.drgodly.com/en/docs/api/projects): Create and configure projects
+- [Health API](https://filenest.console.drgodly.com/en/docs/api/health): Service health check endpoint
+
+### SDKs
+- [Node.js SDK](https://filenest.console.drgodly.com/en/docs/sdks/node): `@filenest-fs/node` — server-side TypeScript/JavaScript
+- [React SDK](https://filenest.console.drgodly.com/en/docs/sdks/react): `@filenest-fs/react` — browser components and hooks
+- [Next.js SDK](https://filenest.console.drgodly.com/en/docs/sdks/nextjs): `@filenest-fs/nextjs` — full-stack Next.js integration
+- [Python SDK](https://filenest.console.drgodly.com/en/docs/sdks/python): `filenest` PyPI package — sync and async clients
+
+### Console Guide
+- [Console Overview](https://filenest.console.drgodly.com/en/docs/console/overview): FileNest console app walkthrough
+- [Dashboard](https://filenest.console.drgodly.com/en/docs/console/dashboard): Usage summary, recent files, quick actions
+- [Projects](https://filenest.console.drgodly.com/en/docs/console/projects): Creating and managing projects
+- [Files](https://filenest.console.drgodly.com/en/docs/console/files): File explorer, upload, preview, download
+- [API Keys](https://filenest.console.drgodly.com/en/docs/console/api-keys): Generating and revoking API keys
+- [Webhooks](https://filenest.console.drgodly.com/en/docs/console/webhooks): Configuring webhook endpoints in the console
+- [Usage](https://filenest.console.drgodly.com/en/docs/console/usage): Storage, API call, and processing meters
+- [Settings](https://filenest.console.drgodly.com/en/docs/console/settings): Project and org settings
+
+---
+
+## Inline Technical Reference
+
+The sections below are a self-contained reference for use when the live docs are not reachable.
+
+---
+
+## Core concept: Direct Upload Pattern
+
+FileNest uses a **presigned URL** pattern. File bytes never pass through the FileNest backend on upload:
+
+```
+Step 1: App → POST /v1/projects/{id}/files/upload (JSON metadata only)
+          ← { fileId, uploadUrl, expiresAt }
+
+Step 2: App → PUT {uploadUrl} (raw file bytes → S3 / MinIO / RustFS directly)
+          ← 200 OK from storage
+
+Step 3: App → POST /v1/projects/{id}/files/{fileId}/confirm (no body)
+          ← FileRecord { status: 'processing' }
+```
+
+After confirm, the backend asynchronously: reads the file from storage → ClamAV scan → status becomes `ready` or `quarantined`. A webhook fires on completion.
+
+Files ≥ 5 MB use multipart: each 5 MB chunk gets its own presigned URL, then a complete call assembles all parts.
+
+---
+
+## Packages
+
+| Package | npm | Use |
+|---------|-----|-----|
+| `@filenest-fs/core` | types + HTTP client | Internal — consumed by other packages |
+| `@filenest-fs/node` | Node.js SDK | Server-side: Express, Fastify, NestJS, scripts |
+| `@filenest-fs/react` | React SDK | Browser: upload components, data hooks |
+| `@filenest-fs/nextjs` | Next.js SDK | Full-stack: server + client helpers for Next.js App Router |
+
+---
+
+## `@filenest-fs/node` — Full API
+
+```typescript
+import { FileNest } from '@filenest-fs/node';
+const fn = new FileNest({ apiKey: process.env.FILENEST_API_KEY!, projectId: 'proj_...' });
+```
+
+### fn.files
+
+```typescript
+fn.files.upload(opts: {
+  filename: string; data: Buffer|Readable|Uint8Array;
+  mimeType?: string; folderId?: string;
+  metadata?: Record<string,unknown>; tags?: string[];
+  onProgress?: (p: UploadProgress) => void;
+}) → Promise<FileRecord>
+
+fn.files.getDownloadUrl(fileId: string, opts?: { ttl?: number; disposition?: 'inline'|'attachment' }) → Promise<{ url: string; expiresAt: string }>
+fn.files.download(fileId: string) → Promise<Readable>
+fn.files.downloadToBuffer(fileId: string) → Promise<Buffer>
+
+fn.files.list(filters?: {
+  folderId?: string; mimeType?: string; status?: string; tags?: string[];
+  metadata?: Record<string,string>; limit?: number; offset?: number;
+  sortBy?: string; sortOrder?: 'asc'|'desc';
+}) → Promise<ListResponse<FileRecord>>
+
+fn.files.get(fileId: string) → Promise<FileRecord>
+fn.files.update(fileId: string, opts: { filename?: string; tags?: string[]; metadata?: Record<string,unknown> }) → Promise<FileRecord>
+fn.files.delete(fileId: string) → Promise<void>
+fn.files.restore(fileId: string) → Promise<FileRecord>
+
+fn.files.versions.list(fileId: string) → Promise<{ items: FileVersion[]; total: number }>
+fn.files.versions.restore(fileId: string, versionId: string) → Promise<{ fileId: string; versionNumber: number }>
+
+FilesNamespace.verifyWebhookSignature(rawBody: Buffer, signature: string, secret: string) → boolean
+```
+
+### fn.folders
+
+```typescript
+fn.folders.create(opts: { name: string; parentFolderId?: string; metadata?: Record<string,unknown> }) → Promise<Folder>
+fn.folders.list(opts?: { name?: string }) → Promise<ListResponse<Folder>>
+fn.folders.get(folderId: string) → Promise<Folder>
+fn.folders.getByPath(path: string) → Promise<Folder|null>
+fn.folders.ensurePath(path: string) → Promise<Folder>           // idempotent, creates missing segments
+fn.folders.listFiles(folderId: string, opts?: { q?: string; tags?: string[]; status?: string; limit?: number; offset?: number }) → Promise<ListResponse<FileRecord>>
+fn.folders.delete(folderId: string) → Promise<void>
+```
+
+### fn.search
+
+```typescript
+fn.search.query(input: string | {
+  q?: string; filters?: SearchFilters; facets?: string[];
+  limit?: number; offset?: number; sortBy?: string; sortOrder?: 'asc'|'desc';
+}) → Promise<SearchResults>
+
+fn.search.iterate(opts?: SearchOptions) → AsyncIterableIterator<FileRecord>   // auto-paginates
+```
+
+### fn.webhooks
+
+```typescript
+fn.webhooks.create(opts: { name: string; url: string; events: WebhookEvent[] }) → Promise<Webhook>
+fn.webhooks.list() → Promise<ListResponse<Webhook>>
+fn.webhooks.get(webhookId: string) → Promise<Webhook>
+fn.webhooks.update(webhookId: string, opts: { name?: string; url?: string; events?: WebhookEvent[]; status?: 'active'|'disabled' }) → Promise<Webhook>
+fn.webhooks.delete(webhookId: string) → Promise<void>
+fn.webhooks.listDeliveries(webhookId: string, opts?: { limit?: number; offset?: number }) → Promise<ListResponse<WebhookDelivery>>
+fn.webhooks.verify(rawBody: Buffer|string, signature: string, secret: string) → boolean
+```
+
+### fn.uploadTokens
+
+```typescript
+fn.uploadTokens.create(opts?: {
+  maxSize?: number; allowedMimeTypes?: string[]; maxFiles?: number;
+  folderId?: string; metadata?: Record<string,unknown>; tags?: string[];
+  expiresIn?: number;           // seconds, default 3600
+  ownerUserId?: string; ownerOrgId?: string;
+}) → Promise<UploadToken>
+```
+
+### fn.uploads (manual multipart)
+
+```typescript
+fn.uploads.create(opts: { filename: string; sizeBytes: number; mimeType?: string; folderId?: string; metadata?: Record<string,unknown>; tags?: string[] }) → Promise<MultipartSession>
+fn.uploads.resume(uploadId: string, opts: { data: Buffer|Readable; onProgress?: (p: UploadProgress) => void }) → Promise<FileRecord>
+fn.uploads.abort(uploadId: string) → Promise<void>
+```
+
+---
+
+## `@filenest-fs/react` — Full API
+
+```tsx
+import { FileNestProvider } from '@filenest-fs/react';
+
+// Wrap app once:
+<FileNestProvider
+  projectId="proj_..."
+  baseUrl="https://api.filenest.io"
+  tokenEndpoint="/api/filenest-token"    // or tokenFetcher={() => fetch(...).then(r => r.json())}
+  fetchInitialToken={true}              // default
+  tokenRefreshBuffer={60}              // seconds before expiry to refresh
+  tokenRetry={3}
+  queryClient={optionalExistingClient}
+  debug={false}
+>
+```
+
+### Components
+
+```tsx
+<FileUpload
+  variant="dropzone"|"button"
+  accept={string[]}           // MIME types
+  maxSize={number}            // bytes
+  maxFiles={number}
+  multiple={boolean}
+  folderId={string}
+  metadata={Record<string,unknown>}
+  tags={string[]}
+  metadataForm={{ fields: [{ name, label, type: 'text'|'select'|'textarea', options?, required? }] }}
+  showProgress={boolean}
+  showPreview={boolean}
+  onComplete={(files: FileRecord[]) => void}
+  onError={(error: Error, file: FileRecord) => void}
+  onValidationError={(errors: ValidationError[]) => void}
+/>
+
+<FilePreview
+  fileId={string}
+  showMetadata={boolean}
+  showVersionHistory={boolean}
+  allowDownload={boolean}
+  downloadTtl={number}
+  height={string}
+  onClose={() => void}
+  onDownload={(url: string) => void}
+/>
+
+<FileViewer
+  fileId={string}
+  showToolbar={boolean}
+  layout="fullscreen"|"contained"
+  pdf={{ showPageNumbers?, enableSearch?, enableZoom?, defaultZoom? }}
+  image={{ enableZoom?, enableRotate? }}
+  onClose={() => void}
+/>
+```
+
+### Hooks
+
+```typescript
+// Upload with state
+const { upload, uploads, isUploading, cancel, retry } = useUpload({
+  folderId?, metadata?, tags?,
+  onComplete?: (file: FileRecord) => void,
+  onError?: (error: Error, file: FileRecord) => void,
+});
+upload(files: File[])
+// uploads: UploadState[] — { id, filename, status, progress, file?, error? }
+
+// List files (TanStack Query backed)
+const { files, isLoading, isError, error, hasMore, loadMore, totalCount, refresh } = useFiles({
+  folderId?, filters?: FileListFilters, sortBy?, sortOrder?, limit?
+});
+
+// Single file (with optional polling)
+const { file, isLoading, refresh } = useFile(fileId, {
+  pollWhileStatus?: FileStatus[],
+  pollInterval?: number,  // ms
+});
+
+// Folder navigation
+const { folder, files, subfolders, breadcrumbs, isLoading, navigate } = useFolder(folderId | null);
+// breadcrumbs: { id: string; name: string }[]
+
+// Infinite scroll
+const { files, fetchNextPage, hasNextPage, isFetchingNextPage } = useInfiniteFiles({ folderId?, limit? });
+
+// Search
+const { results, isLoading, totalCount, queryTimeMs, search } = useSearch({ debounceMs?: number });
+search({ q?: string, filters?: SearchFilters, limit?: number });
+// results: FileRecord[]
+
+// Current upload token
+const { token, isLoading, error } = useUploadToken();
+
+// Imperative API (all methods)
+const filenest = useFileNest();
+// Methods: upload, initUpload, uploadToStorage, confirmUpload,
+//          listFiles, getFile, updateFile, deleteFile, getDownloadUrl,
+//          listFolders, createFolder, getFolder, getFolderByPath, deleteFolder, ensurePath, search
+```
+
+---
+
+## `@filenest-fs/nextjs/server` — Full API
+
+```typescript
+import {
+  filenestServer,
+  createUploadToken,
+  verifyWebhookSignature,
+  parseWebhookEvent,
+} from '@filenest-fs/nextjs/server';
+
+// Create a server-side FileNest client
+const fn = filenestServer({ apiKey: '...', projectId: '...' });
+
+// Generate browser upload token (use in /api/filenest-token route)
+const token = await createUploadToken({
+  apiKey, projectId, baseUrl?,
+  maxSize?, allowedMimeTypes?, maxFiles?, folderId?,
+  metadata?, tags?, expiresIn?, ownerUserId?, ownerOrgId?,
+});
+
+// Verify webhook (use in /api/webhooks/filenest route)
+const ok = verifyWebhookSignature(body: string, signature: string, secret: string);
+
+// Parse typed webhook event
+const event = parseWebhookEvent(body: string);
+// event: WebhookEvent (discriminated union)
+```
+
+---
+
+## Webhook events
+
+All events are sent via HTTP POST with `x-filenest-signature: sha256=<hmac>`.
+
+```typescript
+type WebhookEvent =
+  | { type: 'file.uploaded';       data: { fileId, filename, projectId, organizationId, metadata?, file: FileRecord } }
+  | { type: 'file.processed';      data: { fileId, filename, projectId, organizationId, status: 'ready'|'failed', stages: { name, passed, error? }[], file: FileRecord } }
+  | { type: 'file.ready';          data: { fileId, filename, projectId, organizationId, file: FileRecord } }
+  | { type: 'file.virus_detected'; data: { fileId, filename, projectId, organizationId, virusName: string } }
+  | { type: 'file.quarantined';    data: { fileId, filename, projectId, organizationId } }
+  | { type: 'file.deleted';        data: { fileId, filename, projectId, organizationId } }
+```
+
+---
+
+## Key types
+
+```typescript
+type FileStatus = 'pending'|'uploading'|'processing'|'ready'|'failed'|'quarantined'|'deleted';
+
+interface FileRecord {
+  id: string; projectId: string; organizationId: string;
+  filename: string; contentType: string; sizeBytes: number;
+  status: FileStatus; storageKey: string;
+  folderId: string|null; category: string|null;
+  versionCount: number; tags: string[];
+  metadata: Record<string,unknown>;
+  createdAt: string; updatedAt: string;   // ISO 8601
+}
+
+interface Folder {
+  id: string; projectId: string; parentFolderId: string|null;
+  name: string; path: string;
+  fileCount?: number; totalSizeBytes?: number;
+  createdAt: string;
+}
+
+interface Webhook {
+  id: string; projectId: string; name: string; url: string;
+  events: WebhookEvent[]; status: 'active'|'disabled'|'failing';
+  signingSecret: string; createdAt: string; updatedAt: string;
+}
+
+interface UploadToken {
+  token: string; expiresAt: string;
+  constraints: { maxSize: number; allowedMimeTypes: string[]; maxFiles: number };
+}
+
+interface ListResponse<T> {
+  items: T[]; total: number; limit: number; offset: number;
+  hasMore: boolean; nextCursor: string|null;
+}
+
+interface SearchResults {
+  hits: SearchHit[]; total: number; queryTimeMs: number; facets?: SearchFacets;
+}
+interface SearchHit { fileId: string; filename: string; score: number; highlights: Record<string,string[]>; file: FileRecord }
+
+interface UploadProgress { bytesUploaded: number; totalBytes: number; percentage: number; chunkNumber: number; totalChunks: number }
+```
+
+---
+
+## Security rules
+
+- `FILENEST_API_KEY` (fn_live_... / fn_test_...) → server-side only, never in browser or `NEXT_PUBLIC_*`
+- `NEXT_PUBLIC_FILENEST_PROJECT_ID` → browser-safe, used in `<FileNestProvider>`
+- Browser uploads use short-lived `fn_upload_token_...` tokens — never the API key
+- Token endpoint must auth-gate before calling `createUploadToken`
+- Webhook endpoints must call `verifyWebhookSignature` on raw body before processing
+
+---
+
+## Common patterns
+
+### Upload a file (Node.js)
+```typescript
+const file = await fn.files.upload({ filename: 'doc.pdf', data: buffer, mimeType: 'application/pdf' });
+```
+
+### Get download URL
+```typescript
+const { url } = await fn.files.getDownloadUrl(fileId, { disposition: 'inline', ttl: 300 });
+```
+
+### Webhook verification (Next.js route handler)
+```typescript
+const body = await req.text();
+if (!verifyWebhookSignature(body, req.headers.get('x-filenest-signature')!, secret)) return 401;
+const event = parseWebhookEvent(body);
+```
+
+### Upload from React (with provider)
+```tsx
+// Provider set up in layout.tsx with tokenEndpoint="/api/filenest-token"
+<FileUpload variant="dropzone" accept={['image/*']} onComplete={(files) => console.log(files)} />
+```
+
+### Ensure folder path exists
+```typescript
+const folder = await fn.folders.ensurePath('users/alice/uploads/2025');
+```
+
+### Iterate all files matching a search query
+```typescript
+for await (const file of fn.search.iterate({ q: 'invoice', filters: { status: 'ready' } })) {
+  await processFile(file);
+}
+```

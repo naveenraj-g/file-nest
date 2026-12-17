@@ -42,6 +42,9 @@ Always invoke the relevant skill before starting implementation work:
 |-----------|-------|
 | React components, hooks, `@filenest/react`, Next.js client pages | `/filenest-client` |
 | FastAPI services, repositories, NATS events, Python SDK, Next.js server components / actions / API routes | `/filenest-server` |
+| Building apps that integrate `@filenest-fs/node` (Express, Fastify, NestJS, plain Node scripts) | `/filenest-sdk-node` |
+| Building React SPAs with `@filenest-fs/react` (Vite, CRA — not Next.js) | `/filenest-sdk-react` |
+| Building Next.js apps with `@filenest-fs/nextjs` (full-stack — server + client) | `/filenest-sdk-nextjs` |
 
 ---
 
