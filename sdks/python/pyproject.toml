@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "filenest"
+name = "filenest-fs"
 version = "0.1.0"
 description = "FileNest SDK for Python — sync and async client for file infrastructure"
 readme = "README.md"
@@ -20,9 +20,9 @@ fastapi = ["fastapi>=0.100"]
 dev = ["pytest", "pytest-asyncio", "respx", "python-dotenv"]
 
 [project.urls]
-homepage = "https://github.com/naveenraj-g/file-nest"
+homepage = "https://github.com/naveenraj-g/file-nest/tree/main/sdks/python"
 repository = "https://github.com/naveenraj-g/file-nest"
-documentation = "https://github.com/naveenraj-g/file-nest"
+issues = "https://github.com/naveenraj-g/file-nest/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["filenest"]

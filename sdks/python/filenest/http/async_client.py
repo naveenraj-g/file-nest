@@ -81,6 +81,9 @@ class AsyncFileNestHttpClient:
     async def post(self, path: str, json: Any = None, **kwargs: Any) -> Any:
         return await self._request("POST", path, json=json, **kwargs)
 
+    async def put(self, path: str, json: Any = None) -> Any:
+        return await self._request("PUT", path, json=json)
+
     async def patch(self, path: str, json: Any = None) -> Any:
         return await self._request("PATCH", path, json=json)
 

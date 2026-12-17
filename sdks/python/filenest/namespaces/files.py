@@ -7,7 +7,7 @@ Upload flow (both single and async):
   3. POST /files/{id}/confirm     → triggers the processing pipeline
   4. GET /files/{id}              → return fully-populated File record
 
-Files >= 5 MB (MULTIPART_THRESHOLD) are uploaded via the multipart endpoint.
+upload() sends the file in a single PUT; use fn.uploads for resumable multipart.
 
 Usage:
     fn.files.upload(filename="report.pdf", data=pdf_bytes, mime_type="application/pdf")
@@ -153,7 +153,7 @@ class FilesNamespace:
         if status:
             params["status"] = status
         if tags:
-            params["tags"] = ",".join(tags)
+            params["tags"] = tags
         if sort_by:
             params["sort_by"] = sort_by
         if sort_order:
@@ -174,16 +174,21 @@ class FilesNamespace:
         metadata: dict | None = None,
         filename: str | None = None,
     ) -> File:
-        """Update file tags, metadata, or filename."""
-        body: dict = {}
-        if tags is not None:
-            body["tags"] = tags
-        if metadata is not None:
-            body["metadata"] = metadata
+        """
+        Update a file. Only the supplied fields change.
+
+        ``tags`` replaces the tag list, ``metadata`` is merged into the existing
+        keys and ``filename`` renames the file. Each is a separate request, so a
+        failure part-way leaves the earlier changes applied.
+        """
+        path = f"/v1/projects/{self._project_id}/files/{file_id}"
         if filename is not None:
-            body["filename"] = filename
-        raw = self._http.patch(f"/v1/projects/{self._project_id}/files/{file_id}", json=body)
-        return File.model_validate(raw)
+            self._http.patch(path, json={"filename": filename})
+        if tags is not None:
+            self._http.put(f"{path}/tags", json={"tags": tags})
+        if metadata is not None:
+            self._http.patch(f"{path}/metadata", json={"metadata": metadata})
+        return self.get(file_id)
 
     def delete(self, file_id: str) -> None:
         """Soft-delete a file."""
@@ -305,7 +310,7 @@ class AsyncFilesNamespace:
         if status:
             params["status"] = status
         if tags:
-            params["tags"] = ",".join(tags)
+            params["tags"] = tags
         if sort_by:
             params["sort_by"] = sort_by
         if sort_order:
@@ -325,16 +330,21 @@ class AsyncFilesNamespace:
         metadata: dict | None = None,
         filename: str | None = None,
     ) -> File:
-        """Update file tags, metadata, or filename (async)."""
-        body: dict = {}
-        if tags is not None:
-            body["tags"] = tags
-        if metadata is not None:
-            body["metadata"] = metadata
+        """
+        Update a file (async). Only the supplied fields change.
+
+        ``tags`` replaces the tag list, ``metadata`` is merged into the existing
+        keys and ``filename`` renames the file. Each is a separate request, so a
+        failure part-way leaves the earlier changes applied.
+        """
+        path = f"/v1/projects/{self._project_id}/files/{file_id}"
         if filename is not None:
-            body["filename"] = filename
-        raw = await self._http.patch(f"/v1/projects/{self._project_id}/files/{file_id}", json=body)
-        return File.model_validate(raw)
+            await self._http.patch(path, json={"filename": filename})
+        if tags is not None:
+            await self._http.put(f"{path}/tags", json={"tags": tags})
+        if metadata is not None:
+            await self._http.patch(f"{path}/metadata", json={"metadata": metadata})
+        return await self.get(file_id)
 
     async def delete(self, file_id: str) -> None:
         """Soft-delete a file (async)."""

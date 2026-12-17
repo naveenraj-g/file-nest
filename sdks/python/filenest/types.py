@@ -11,7 +11,7 @@ Usage:
 from __future__ import annotations
 
 from datetime import datetime
-from enum import StrEnum
+from enum import Enum
 from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, Field
@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 T = TypeVar("T")
 
 
-class FileStatus(StrEnum):
+class FileStatus(str, Enum):
     """All possible states a file can be in."""
     PENDING = "pending"
     UPLOADING = "uploading"

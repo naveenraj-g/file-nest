@@ -4,7 +4,8 @@ description: >-
   resumable) and read file metadata from mobile apps using short-lived upload
   tokens - never a long-lived API key.
 version: 0.1.0
-# homepage / repository: set once the public repo URL is final.
+repository: https://github.com/naveenraj-g/file-nest/tree/main/sdks/dart
+issue_tracker: https://github.com/naveenraj-g/file-nest/issues
 
 environment:
   sdk: ^3.3.0
